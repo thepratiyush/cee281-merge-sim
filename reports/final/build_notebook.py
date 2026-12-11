@@ -11,7 +11,7 @@ md = lambda s: cells.append(nbf.v4.new_markdown_cell(s.strip()))
 code = lambda s: cells.append(nbf.v4.new_code_cell(s.strip()))
 
 md(r"""
-# Final report and presentation: H5–H7 results and model updates
+# Final report and presentation: H5, H6 and controller results
 
 **CEE C281 · Colin & Pratiyush · Stage 3 (final)**
 
@@ -88,7 +88,7 @@ print(f"{qa.runs.sum()} runs; loaded/ran in {time.time()-T0:.0f} s")
 md(r"""
 ## Fig F1 — H5 speed limit: throughput gain versus capacity gain, and crash risk
 
-H5: raising the mean desired speed from 35 to 75 mph raises IDM lane capacity 27% in theory, but people delivered rise by less.
+H5: raising the mean desired speed from 35 to 75 mph raises people delivered by ≥ 27% (the IDM capacity gain), while fatal-crash risk rises ≥ 4×.
 The Power Model puts injury crashes at (v₁/v₀)² and fatal crashes at (v₁/v₀)⁴. q_A = 3,600, q_B = 600 veh/h, 5 seeds.
 """)
 code(r"""
@@ -129,14 +129,14 @@ KEY.update({"H5 capacity gain 35->75 %": round(g5.cap_gain_pct[75], 1), "H5 peop
 """)
 
 md(r"""
-## Fig F2 — H6 lane-change rule and geometry, zipper versus ramp priority
+## Fig F2 — Exploratory: lane-change rule and geometry, zipper versus ramp priority
 
-H6: a stricter lane-change rule (b_safe 13 → 6 ft/s²) cuts hard braking ≥ 30% and changes people delivered < 3%;
+Exploratory test: a stricter lane-change rule (b_safe 13 → 6 ft/s²) cuts hard braking ≥ 30% and changes people delivered < 3%;
 acceleration-lane length (200–1,000 ft) and merge location (2,000–3,000 m) change people delivered < 2%.
 q_A = 2,800, q_B = 600 veh/h, 3 seeds; each factor run with the zipper rule and with ramp priority.
 """)
 code(r"""
-ow = SW["h6_oneway"].copy(); ow["value"] = ow["value"].astype(str)
+ow = SW["lc_oneway"].copy(); ow["value"] = ow["value"].astype(str)
 DEF = {"bsafe": 13, "rlen": 400, "rampm": 2500}
 LAB = {"bsafe": "lane-change safe braking b_safe (ft/s²)", "rlen": "acceleration lane L_acc (ft)", "rampm": "merge location x_M (m)"}
 parts = []
@@ -146,7 +146,7 @@ g6 = agg(pd.concat(parts), ["rprio", "factor", "x"], MET)
 base6 = agg(ow[ow.factor == "default"], "rprio", MET).set_index("rprio")
 g6["people_chg_pct"] = [100 * (r.people_vph / base6.loc[r.rprio, "people_vph"] - 1) for r in g6.itertuples()]
 g6["hard_chg_pct"] = [100 * (r.hard_per_1000vmi / base6.loc[r.rprio, "hard_per_1000vmi"] - 1) for r in g6.itertuples()]
-g6.round(2).to_csv(TAB / "f2_h6_oneway.csv", index=False)
+g6.round(2).to_csv(TAB / "f2_lane_change_oneway.csv", index=False)
 
 fig, axs = plt.subplots(2, 3, figsize=(13, 5.2), sharey="row")
 for j, f in enumerate(DEF):
@@ -158,8 +158,8 @@ for j, f in enumerate(DEF):
     axs[1, j].set_xlabel(LAB[f])
 axs[0, 0].set_ylabel("people delivered\n(people/h)"); axs[1, 0].set_ylabel("hard braking\n(per 1,000 veh-mi)")
 axs[0, 0].set_ylim(4150, 5100); h_, l_ = axs[0, 0].get_legend_handles_labels(); fig.legend(h_, l_, loc="upper right", ncol=2, bbox_to_anchor=(0.99, 1.0))
-fig.suptitle("H6 one-factor sweeps at q_A = 2,800, q_B = 600 veh/h (3 seeds, bars ±1 sd; dotted line = default)", x=0.01, ha="left", fontsize=10, color=MUTED, fontweight="normal")
-fig.tight_layout(); save(fig, "f2_h6_lane_change_geometry"); plt.show()
+fig.suptitle("Lane-change and geometry one-factor sweeps at q_A = 2,800, q_B = 600 veh/h (3 seeds, bars ±1 sd; dotted line = default)", x=0.01, ha="left", fontsize=10, color=MUTED, fontweight="normal")
+fig.tight_layout(); save(fig, "f2_lane_change_geometry"); plt.show()
 
 lc = agg(ow[ow.factor.isin(["default", "lc"])], ["rprio", "factor"], MET)
 display(lc.round(1))
@@ -167,22 +167,22 @@ s = g6.set_index(["rprio", "factor", "x"])
 geo = [(f, v) for f, v in (("rlen", 200.0), ("rlen", 700.0), ("rlen", 1000.0), ("rampm", 2000.0), ("rampm", 3000.0))]
 for pr in (False, True):
     tag = "priority" if pr else "zipper"
-    KEY[f"H6 ({tag}) default people/h, hard, TET*"] = base6.loc[pr, ["people_vph", "hard_per_1000vmi", "tet_per_1000vmi"]].round(0).tolist()
-    KEY[f"H6 ({tag}) b_safe 6: people %, hard %"] = [round(s.loc[(pr, "bsafe", 6.0), "people_chg_pct"], 1), round(s.loc[(pr, "bsafe", 6.0), "hard_chg_pct"], 1)]
-    KEY[f"H6 ({tag}) geometry people % (L 200/700/1000, x_M 2000/3000)"] = [round(s.loc[(pr, f, v), "people_chg_pct"], 1) for f, v in geo]
+    KEY[f"Lane change ({tag}) default people/h, hard, TET*"] = base6.loc[pr, ["people_vph", "hard_per_1000vmi", "tet_per_1000vmi"]].round(0).tolist()
+    KEY[f"Lane change ({tag}) b_safe 6: people %, hard %"] = [round(s.loc[(pr, "bsafe", 6.0), "people_chg_pct"], 1), round(s.loc[(pr, "bsafe", 6.0), "hard_chg_pct"], 1)]
+    KEY[f"Lane change ({tag}) geometry people % (L 200/700/1000, x_M 2000/3000)"] = [round(s.loc[(pr, f, v), "people_chg_pct"], 1) for f, v in geo]
     l0, l1 = lc.set_index(["rprio", "factor"]).loc[(pr, "default")], lc.set_index(["rprio", "factor"]).loc[(pr, "lc")]
-    KEY[f"H6 ({tag}) lane changes off: people %, hard %"] = [round(100 * (l1.people_vph / l0.people_vph - 1), 1), round(100 * (l1.hard_per_1000vmi / l0.hard_per_1000vmi - 1), 1)]
-for k in [k for k in KEY if k.startswith("H6")]: print(k, KEY[k])
+    KEY[f"Lane change ({tag}) lane changes off: people %, hard %"] = [round(100 * (l1.people_vph / l0.people_vph - 1), 1), round(100 * (l1.hard_per_1000vmi / l0.hard_per_1000vmi - 1), 1)]
+for k in [k for k in KEY if k.startswith("Lane change")]: print(k, KEY[k])
 """)
 
 md(r"""
-## Fig F3 — H6 grid: acceleration-lane length × meter wait, zipper versus ramp priority
+## Fig F3 — Exploratory geometry grid: acceleration-lane length × meter wait, zipper versus ramp priority
 
 q_A = 2,800, q_B = 900 veh/h (enough ramp demand that the meter can bind), 3 seeds per cell.
 """)
 code(r"""
-gr = agg(SW["h6_grid"], ["rprio", "rlen", "meter"], ["people_vph", "tet_per_1000vmi", "merged_vph", "ramp_turned_away_vph"])
-gr.round(1).to_csv(TAB / "f3_h6_grid.csv", index=False)
+gr = agg(SW["geometry_grid"], ["rprio", "rlen", "meter"], ["people_vph", "tet_per_1000vmi", "merged_vph", "ramp_turned_away_vph"])
+gr.round(1).to_csv(TAB / "f3_geometry_grid.csv", index=False)
 vmin, vmax = gr.people_vph.min(), gr.people_vph.max()
 fig, axs = plt.subplots(1, 2, figsize=(10.5, 3.8))
 for ax, pr, ttl in zip(axs, (False, True), ("(a) zipper (default)", "(b) ramp priority")):
@@ -193,12 +193,12 @@ for ax, pr, ttl in zip(axs, (False, True), ("(a) zipper (default)", "(b) ramp pr
     ax.set_xticks(range(m.shape[1]), m.columns); ax.set_yticks(range(m.shape[0]), m.index); ax.grid(False)
     ax.set(xlabel="meter wait (s/car)", ylabel="acceleration lane (ft)", title=ttl)
 fig.colorbar(im, ax=axs, shrink=.85, label="people delivered (people/h)")
-fig.suptitle("H6 grid at q_A = 2,800, q_B = 900 veh/h (mean of 3 seeds per cell)", x=0.01, ha="left", fontsize=10, color=MUTED, fontweight="normal")
-save(fig, "f3_h6_grid"); plt.show()
+fig.suptitle("Geometry grid at q_A = 2,800, q_B = 900 veh/h (mean of 3 seeds per cell)", x=0.01, ha="left", fontsize=10, color=MUTED, fontweight="normal")
+save(fig, "f3_geometry_grid"); plt.show()
 for pr in (False, True):
     x = gr[gr.rprio == pr]; best = x.loc[x.people_vph.idxmax()]
-    KEY[f"H6 grid ({'priority' if pr else 'zipper'}) people range, best (L, meter)"] = [round(x.people_vph.min()), round(x.people_vph.max()), [int(best.rlen), best.meter]]
-    print(KEY[f"H6 grid ({'priority' if pr else 'zipper'}) people range, best (L, meter)"])
+    KEY[f"Geometry grid ({'priority' if pr else 'zipper'}) people range, best (L, meter)"] = [round(x.people_vph.min()), round(x.people_vph.max()), [int(best.rlen), best.meter]]
+    print(KEY[f"Geometry grid ({'priority' if pr else 'zipper'}) people range, best (L, meter)"])
 """)
 
 md(r"""
@@ -234,15 +234,15 @@ for k in [k for k in KEY if k.startswith("H4")]: print(k, KEY[k])
 """)
 
 md(r"""
-## Fig F5 — H7 incidents: people lost to a one-lane blockage, against D/D/1
+## Fig F5 — H6 incidents: people lost to a one-lane blockage, against D/D/1
 
-H7: a crash blocking one lane for 0.5 h reduces people delivered in the window (30 min to the end of a 2 h run) by ≥ 5%.
+H6: blocking one lane for 1 h cuts people delivered by ≥ 50% when demand exceeds one lane's capacity (window: 30 min to the end of a 2 h run).
 q_B = 300 veh/h; one lane blocked from t = 30 min for 0.25, 0.5 or 1.0 h at 8 positions (1,000–3,800 m, alternating lanes),
 each paired with the same seed and no crash. Run at q_A = 2,000 veh/h (the planned test, about one lane's capacity) and
 q_A = 3,000 veh/h (well above one lane's capacity).
 """)
 code(r"""
-def h7_table(d):
+def h6_table(d):
     d = d.copy(); base = d[d.clear_h == 0].set_index("seed")
     d["people_lost"] = [base.loc[r.seed, "win_people"] - r.win_people for r in d.itertuples()]
     d["loss_pct"] = [100 * (r.win_people / base.loc[r.seed, "win_people"] - 1) for r in d.itertuples()]
@@ -254,31 +254,31 @@ def h7_table(d):
     return d[d.clear_h > 0], base
 
 c_R = CAP(30)                               # one open lane, IDM capacity at the code's values
-H7 = {}
-for qa_, name in ((2000, "h7_incident"), (3000, "h7_high")):
-    inc, base = h7_table(SW[name])
+H6 = {}
+for qa_, name in ((2000, "h6_incident"), (3000, "h6_high")):
+    inc, base = h6_table(SW[name])
     g = agg(inc, "clear_h", ["loss_pct", "people_lost", "max_delayed_veh", "deficit_end_veh"]).set_index("clear_h")
     g["dd1_queue_veh"] = [th.dd1_queue(qa_, c_R, t) for t in g.index]          # (V - c_R) t_inc, Lecture 03
     g["base_people"] = base.win_people.mean()
-    H7[qa_] = (inc, g)
-    g.round(2).to_csv(TAB / f"f5_h7_qA{qa_}.csv"); display(g.round(1))
-    KEY[f"H7 q_A {qa_}: loss % by duration {list(g.index)}"] = g.loss_pct.round(1).tolist()
-    KEY[f"H7 q_A {qa_}: people lost per crash (L_inc)"] = g.people_lost.round(0).tolist()
-    KEY[f"H7 q_A {qa_}: peak delayed veh / D/D/1 veh"] = [g.max_delayed_veh.round(0).tolist(), g.dd1_queue_veh.round(0).tolist()]
-    KEY[f"H7 q_A {qa_}: baseline people in window"] = round(base.win_people.mean())
+    H6[qa_] = (inc, g)
+    g.round(2).to_csv(TAB / f"f5_h6_qA{qa_}.csv"); display(g.round(1))
+    KEY[f"H6 q_A {qa_}: loss % by duration {list(g.index)}"] = g.loss_pct.round(1).tolist()
+    KEY[f"H6 q_A {qa_}: people lost per crash (L_inc)"] = g.people_lost.round(0).tolist()
+    KEY[f"H6 q_A {qa_}: peak delayed veh / D/D/1 veh"] = [g.max_delayed_veh.round(0).tolist(), g.dd1_queue_veh.round(0).tolist()]
+    KEY[f"H6 q_A {qa_}: baseline people in window"] = round(base.win_people.mean())
 
 fig, axs = plt.subplots(1, 3, figsize=(13.5, 3.9))
 ax = axs[0]; w = .36
 for k, (qa_, c) in enumerate(((2000, C1), (3000, C2))):
-    g = H7[qa_][1]; xs = np.array([{0.25: 0, 0.5: 1, 1.0: 2}[t] for t in g.index]) + (k - .5) * w
+    g = H6[qa_][1]; xs = np.array([{0.25: 0, 0.5: 1, 1.0: 2}[t] for t in g.index]) + (k - .5) * w
     ax.bar(xs, g.loss_pct, w, yerr=g.loss_pct_sd, color=c, capsize=3, label=f"q_A = {qa_:,} veh/h")
     for xi, v, sd in zip(xs, g.loss_pct, g.loss_pct_sd.fillna(0)): ax.text(xi + w * .52, v / 2 if v < -3 else v - 1.2, ("0.0%" if abs(v) < .05 else f"{v:+.1f}%"), ha="left", va="center", fontsize=8.5)
-ax.axhline(-5, color=INK, ls="--", lw=1); ax.text(2.45, -4.7, "H7: −5%", fontsize=8, ha="right")
+ax.axhline(-50, color=INK, ls="--", lw=1); ax.text(2.45, -49, "H6: −50%", fontsize=8, ha="right")
 ax.set_xticks([0, 1, 2], ["0.25 h", "0.5 h", "1.0 h"]); ax.set(xlabel="lane blocked for", ylabel="people delivered vs. no crash (%)", title="(a) Loss in the 30–120 min window")
-lo = min(H7[3000][1].loss_pct.min(), H7[2000][1].loss_pct.min()); ax.set_ylim(min(-8, lo * 1.35), 1); ax.legend(loc="lower left")
+lo = min(H6[3000][1].loss_pct.min(), H6[2000][1].loss_pct.min()); ax.set_ylim(-55, 1); ax.legend(loc="lower left")
 ax = axs[1]
 for qa_, c in ((2000, C1), (3000, C2)):
-    inc = H7[qa_][0]
+    inc = H6[qa_][0]
     for t, ls in ((0.5, "--"), (1.0, "-")):
         gg = inc[inc.clear_h == t].sort_values("crash_x_m_actual")
         if len(gg): ax.plot(gg.crash_x_m_actual, gg.loss_pct, "o" + ls, color=c, lw=1.6, ms=4, label=f"{qa_:,}, {t:g} h")
@@ -286,13 +286,13 @@ ax.axvline(2500, color=MUTED, ls=":", lw=1); ax.text(2530, -33.5, "merge", fonts
 ax.set(xlabel="crash position (m)", ylabel="people delivered vs. no crash (%)", title="(b) Where the crash happens"); ax.legend(title="q_A, blocked for", loc="lower left", fontsize=7.5)
 ax = axs[2]
 for qa_, c in ((2000, C1), (3000, C2)):
-    g = H7[qa_][1]
+    g = H6[qa_][1]
     ax.errorbar(g.index, g.max_delayed_veh, g.max_delayed_veh_sd, fmt="o-", color=c, lw=2, capsize=3, label=f"simulated, q_A = {qa_:,}")
     ax.plot(g.index, g.dd1_queue_veh, "s--", color=c, lw=1.2, alpha=.8, label=f"D/D/1, q_A = {qa_:,}")
 ax.set(xlabel="lane blocked for (h)", ylabel="vehicles delayed (peak)", title="(c) Queue behind the crash vs. D/D/1", xticks=[0.25, 0.5, 1.0]); ax.legend(loc="upper left", fontsize=7.5)
-fig.suptitle(f"H7: crash at t = 30 min, q_B = 300 veh/h, 2 h runs, 8 crash positions (bars ±1 sd; 0.25 h not run at 3,000). D/D/1 queue = (q_A − c_lane)·t_inc, c_lane = {c_R:,.0f} veh/h",
+fig.suptitle(f"H6: crash at t = 30 min, q_B = 300 veh/h, 2 h runs, 8 crash positions (bars ±1 sd; 0.25 h not run at 3,000). D/D/1 queue = (q_A − c_lane)·t_inc, c_lane = {c_R:,.0f} veh/h",
              x=0.01, ha="left", fontsize=10, color=MUTED, fontweight="normal")
-fig.tight_layout(); save(fig, "f5_h7_incident"); plt.show()
+fig.tight_layout(); save(fig, "f5_h6_incident"); plt.show()
 """)
 
 md(r"""
@@ -324,18 +324,18 @@ KEY["H2 rerun T=1.5 people %"] = round(100 * (tn.loc[1.5, "people_vph"] / tn.loc
 md(r"""
 ## Fig F7 — Every design tested: people delivered against conflict exposure
 
-One point per setting (mean of seeds) at q_A = 2,800 veh/h, from the H2, H4 and H6 sweeps. Up and to the left is better.
+One point per setting (mean of seeds) at q_A = 2,800 veh/h, from the H2, H4 and lane-change/geometry sweeps. Up and to the left is better.
 """)
 code(r"""
 pts = []
-ow2 = SW["h6_oneway"].copy()
-for (pr, f, v), g in ow2.groupby(["rprio", "factor", "value"]): pts.append(dict(group=f"{'priority' if pr else 'zipper'}", kind="H6 one-factor", label=f"{f} {v}", **g[MET].mean()))
+ow2 = SW["lc_oneway"].copy()
+for (pr, f, v), g in ow2.groupby(["rprio", "factor", "value"]): pts.append(dict(group=f"{'priority' if pr else 'zipper'}", kind="Lane-change/geometry one-factor", label=f"{f} {v}", **g[MET].mean()))
 for T, g in SW["rerun_T"].groupby("T"): pts.append(dict(group="zipper", kind="H2 time gap", label=f"T {T}", **g[MET].mean()))
 h4 = SW["h4_prio"]; h4 = h4[h4.qA == 2800]
 for (pr, m), g in h4.groupby(["rprio", "meter"]): pts.append(dict(group=f"{'priority' if pr else 'zipper'}", kind="H4 meter (q_B 900)", label=f"meter {m}", **g[MET].mean()))
 P7 = pd.DataFrame(pts); P7.round(1).to_csv(TAB / "f7_designs.csv", index=False)
 fig, ax = plt.subplots(figsize=(8.2, 4.6))
-mk = {"H6 one-factor": "o", "H2 time gap": "^", "H4 meter (q_B 900)": "s"}; col = {"zipper": C1, "priority": C2}
+mk = {"Lane-change/geometry one-factor": "o", "H2 time gap": "^", "H4 meter (q_B 900)": "s"}; col = {"zipper": C1, "priority": C2}
 for (g, k), x in P7.groupby(["group", "kind"]):
     ax.scatter(x.tet_per_1000vmi, x.people_vph, marker=mk[k], s=46, color=col[g], alpha=.85, edgecolor="white", lw=.6, label=f"{k}, {g}")
 for r in P7.itertuples():

@@ -133,7 +133,7 @@ const traj = cfg.record_traj ? [] : null;
 const trajEvery = Math.max(1, Math.round((cfg.traj_every_s ?? 5) / K.DT));
 const trajFrom = cfg.traj_from_s ?? 0;
 const negLog = [], leadOf = new Map();
-const exitLog = []; // [t_s, vehicles exited so far, people exited so far] every 30 s (final report: H7 window counts)
+const exitLog = []; // [t_s, vehicles exited so far, people exited so far] every 30 s (final report: H6 window counts)
 let negGap = 0, minGap = Infinity, orderErr = 0, steps = Math.round(duration / K.DT);
 const t0 = Date.now();
 for (let n = 0; n < steps; n++) {

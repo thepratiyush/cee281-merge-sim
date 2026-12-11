@@ -161,7 +161,7 @@ def _series(df):
 
 
 def fig_h6():
-    lo = pd.read_csv(FIN / "f5_h7_qA2000.csv"); hi = pd.read_csv(FIN / "f5_h7_qA3000.csv")
+    lo = pd.read_csv(FIN / "f5_h6_qA2000.csv"); hi = pd.read_csv(FIN / "f5_h6_qA3000.csv")
     fig, ax = plt.subplots(1, 2, figsize=(6.6, 2.35), gridspec_kw=dict(width_ratios=[1, 1.25]))
     a = ax[0]
     durs = [0.25, 0.5, 1.0]; xs = np.arange(3)
@@ -177,7 +177,7 @@ def fig_h6():
           title="(a) Loss depends on demand", ylim=(-58, 3))
     a.legend(loc="center left", bbox_to_anchor=(0, 0.33), fontsize=6)
     b = ax[1]
-    for f, q, col in (("sweep_h7_incident.csv", 2000, C1), ("sweep_h7_high.csv", 3000, C2)):
+    for f, q, col in (("sweep_h6_incident.csv", 2000, C1), ("sweep_h6_high.csv", 3000, C2)):
         S = _series(pd.read_csv(FIN / f))
         n = len(next(iter(S.values()))); t = np.arange(1, n + 1) * 30 / 60
         deficit = np.mean([S[(0.0, s)] - S[(1.0, s)] for s in range(1, 9)], axis=0)
