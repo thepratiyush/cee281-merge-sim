@@ -1,0 +1,12 @@
+measure,midterm,final model,change_pct
+"H1 plateau: veh/h delivered at q_A = 4,400",3288.0,3318.8,0.94
+H1 displacement: people/h at q_B = 300,4840.2,4835.4,-0.1
+H1 displacement: people/h at q_B = 600,4383.0,4390.2,0.16
+H2: people/h at T = 0.8 s,4672.2,4671.6,-0.01
+H2: people/h at T = 1.0 s,4399.2,4409.4,0.23
+H2: people/h at T = 1.5 s,3793.2,3792.0,-0.03
+"H2: TET* ratio, T = 0.8 vs 1.0 s",11.89,12.23,2.87
+"H4: people/h, q_A = 2,800, meter 2 s",4339.8,4339.2,-0.01
+"H4: people/h, q_A = 2,800, meter 8 s",4674.0,4657.8,-0.35
+"H4: people/h, q_A = 3,200, meter 2 s",4357.2,4357.2,0.0
+"H4: people/h, q_A = 3,200, meter 12 s",4842.6,4900.8,1.2

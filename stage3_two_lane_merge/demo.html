@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Demo: baseline vs controlled merge</title>
+<style>
+body{margin:0;font-family:system-ui,Arial,sans-serif;background:#F6F4EF;color:#14213D}
+header{padding:12px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#14213D;color:#F6F4EF}
+header h1{font-size:20px;margin:0 12px 0 0}
+button{font:600 14px system-ui;padding:8px 12px;border-radius:6px;border:1px solid #9CC7EA;background:#1D2C4C;color:#F6F4EF;cursor:pointer}
+button.on{background:#F2B36B;color:#14213D;border-color:#F2B36B}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px;height:calc(100vh - 120px)}
+.pane{display:flex;flex-direction:column;background:#fff;border:1px solid #D3CEC2;border-radius:8px;overflow:hidden}
+.pane h2{margin:0;padding:8px 12px;font-size:16px;background:#E9E5DA}
+.pane p{margin:0;padding:4px 12px 6px;font-size:13px;color:#3B4556}
+iframe{flex:1;border:0;width:100%}
+#desc{padding:6px 18px;font-size:14px}
+</style></head><body>
+<header><h1>Baseline vs controlled</h1>
+<button data-s="nominal" class="on">1 · Nominal (2,800 + 600)</button>
+<button data-s="highramp">2 · High ramp demand (2,800 + 900)</button>
+<button data-s="highmain">3 · High main demand (3,600 + 600)</button>
+<button data-s="crash">4 · Failure: lane-blocking crash (3,000 + 300)</button>
+<label style="margin-left:auto">Playback <select id="sp"><option>5</option><option selected>20</option><option>60</option></select>×</label></header>
+<div id="desc"></div>
+<div class="grid">
+<div class="pane"><h2>Baseline: zipper merge, fixed 2 s meter, no fallback</h2><p>The midterm design.</p><iframe id="L"></iframe></div>
+<div class="pane"><h2>Controlled: ramp priority + 6 s meter + queue-flush fallback</h2><p>Main-road cars yield to the ramp car; the meter slows to 6 s per car but drops to 2 s when storage is 80% full.</p><iframe id="R"></iframe></div>
+</div>
+<script>
+const S={nominal:{flow:2800,ramp:600,d:'Same random demand on both sides. Watch the merge at 2,500 m and the ramp storage count, then the time-space diagram: red bands are stop-and-go waves.'},
+ highramp:{flow:2800,ramp:900,d:'Ramp demand above what the zipper lets in (~585/h): the baseline fills its 20-car storage and turns drivers away; the controlled side keeps serving the ramp.'},
+ highmain:{flow:3600,ramp:600,d:'Main-road demand near two-lane capacity: both sides congest; compare how far the jam spreads upstream.'},
+ crash:{flow:3000,ramp:300,clear:0.5,crashat:600,d:'At 10 simulated minutes a crash blocks the right lane at 3,000 m for 0.5 h in both panes. Demand is above what one lane carries, so both queue: watch the jam grow back past the merge and clear after the lane reopens.'}};
+const base='two_lane_merge.html?compact=1&';
+function go(k){const s=S[k],sp=document.getElementById('sp').value;
+ document.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.s===k));
+ document.getElementById('desc').textContent=s.d;
+ const q=`flow=${s.flow}&ramp=${s.ramp}&crash=0&clear=${s.clear??1}&crashat=${s.crashat??0}&crashx=3000&speedup=${sp}`;
+ document.getElementById('L').src=base+q+'&rprio=0&meter=2&qflush=0';
+ document.getElementById('R').src=base+q+'&rprio=1&meter=6&qflush=1';}
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>go(b.dataset.s));
+document.getElementById('sp').onchange=()=>go(document.querySelector('button.on').dataset.s);
+go('nominal');
+</script></body></html>

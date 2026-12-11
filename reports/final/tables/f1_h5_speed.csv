@@ -1,0 +1,4 @@
+v,people_vph,flow_D_vph,trip_speed_mph,tet_per_1000vmi,hard_per_1000vmi,severe_per_1000vmi,people_vph_sd,flow_D_vph_sd,trip_speed_mph_sd,tet_per_1000vmi_sd,hard_per_1000vmi_sd,severe_per_1000vmi_sd,cap2_vph,cap_gain_pct,people_gain_pct,injury_x_posted,fatal_x_posted,injury_x_trip,fatal_x_trip
+35,4679.64,3117.12,14.64,170.7,143.15,41.41,44.08,32.17,0.38,8.18,18.59,20.3,3965.79,0.0,0.0,1.0,1.0,1.0,1.0
+55,5036.76,3354.0,21.06,51.02,423.07,23.62,70.29,47.21,1.36,15.35,109.06,11.82,4626.81,16.67,7.63,2.47,6.1,2.07,4.29
+75,5242.32,3497.04,23.02,36.95,419.95,23.0,76.65,51.41,1.03,12.04,55.32,12.42,5038.27,27.04,12.02,4.59,21.08,2.47,6.12

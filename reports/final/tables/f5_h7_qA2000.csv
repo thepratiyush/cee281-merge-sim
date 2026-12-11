@@ -1,0 +1,4 @@
+clear_h,loss_pct,people_lost,max_delayed_veh,deficit_end_veh,loss_pct_sd,people_lost_sd,max_delayed_veh_sd,deficit_end_veh_sd,dd1_queue_veh,base_people
+0.25,-0.03,1.5,123.0,1.0,0.0,0.0,46.31,0.0,33.83,5169.56
+0.5,-0.13,6.56,211.12,4.38,0.27,14.32,65.27,9.55,67.67,5169.56
+1.0,-1.09,56.25,409.5,37.5,1.46,75.2,132.11,50.13,135.33,5169.56

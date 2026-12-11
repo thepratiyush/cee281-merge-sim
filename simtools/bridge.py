@@ -47,6 +47,8 @@ SLIDERS = {
     "nmax": "ramp storage n_max, cars",
     "bsafe": "MOBIL b_safe, ft/s^2",
     "lc": "lane changing on/off",
+    "rprio": "ramp priority on/off (final report): main-road cars yield to the front ramp car",
+    "qflush": "queue-flush fallback on/off (final report): meter drops to 2 s when storage is 80% full",
 }
 # Hard-coded constants that sim_runner.js can patch. Code units.
 CONSTS = {

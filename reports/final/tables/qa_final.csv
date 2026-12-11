@@ -1,0 +1,12 @@
+sweep,runs,overlap_steps,conservation_errors
+h5_speed,15,0,0
+h7_incident,32,0,0
+h7_high,24,0,0
+h6_oneway,60,0,0
+h4_prio,72,0,0
+h6_grid,96,0,0
+rerun_demand,18,0,0
+rerun_ramp,15,0,0
+rerun_T,12,0,0
+ctrl_demand,36,0,0
+ctrl_incident,48,0,0

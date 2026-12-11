@@ -133,6 +133,7 @@ const traj = cfg.record_traj ? [] : null;
 const trajEvery = Math.max(1, Math.round((cfg.traj_every_s ?? 5) / K.DT));
 const trajFrom = cfg.traj_from_s ?? 0;
 const negLog = [], leadOf = new Map();
+const exitLog = []; // [t_s, vehicles exited so far, people exited so far] every 30 s (final report: H7 window counts)
 let negGap = 0, minGap = Infinity, orderErr = 0, steps = Math.round(duration / K.DT);
 const t0 = Date.now();
 for (let n = 0; n < steps; n++) {
@@ -180,6 +181,7 @@ for (let n = 0; n < steps; n++) {
     pulseRec.t.push(+(st.t - pulseRec.t_start).toFixed(2));
     pulseRec.v_mph.push(pulseRec.ids.map(id => { const c = byId.get(id); return c ? +(c.v / K.MPH).toFixed(3) : null; }));
   }
+  if (st.stepN % Math.round(30 / K.DT) === 0) exitLog.push([+st.t.toFixed(1), st.exited, st.people]);
   if (traj && st.stepN % trajEvery === 0 && st.t >= trajFrom)
     for (let L = 0; L < 2; L++) for (const c of st.lanes[L]) traj.push([+st.t.toFixed(1), L, +(c.x / K.M2F).toFixed(1), +(c.v / K.MPH * 1.609344).toFixed(2), c.id]);
 }
@@ -220,9 +222,14 @@ const out = {
       hard_brakes: saf.hard, hard_per_1000vmi: per && saf.hard * per, severe_brakes: saf.severe, severe_per_1000vmi: per && saf.severe * per,
       merges: saf.merges, forced_pct: saf.merges ? 100 * saf.forced / saf.merges : null, tight_pct: saf.merges ? 100 * saf.tight / saf.merges : null,
       merge_gap_min_ft: saf.merge_gap_min_ft }; })(),
+  exit_log: exitLog,
   pulse: pulseRec,
   crash_event: crashRec,
   traj,
+  // debug_state: the front ramp car and right-lane cars within 600 ft of it at the end of the run
+  state_end: cfg.debug_state ? (() => { const f = st.alane[0]; if (!f) return null; const g = S.geom();
+    return { geom_ft: g, front: { x: f.x, v: f.v, wait_s: st.t - f.ta }, n_on_ramp: st.alane.length,
+      right: st.lanes[0].filter(c => Math.abs(c.x - f.x) < 600).map(c => ({ x: +c.x.toFixed(1), v: +c.v.toFixed(1), a: +(c.a ?? 0).toFixed(1), gaveWay: !!c.gaveWay, crashed: !!c.crashed })) }; })() : undefined,
 };
 // idm() samples so Python can check the code matches the lecture equation
 if (cfg.idm_samples) out.idm_samples = cfg.idm_samples.map(([v, v0, s, dv]) => S.idm(v, v0, s, dv));

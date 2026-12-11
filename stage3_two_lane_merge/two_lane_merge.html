@@ -52,7 +52,7 @@ tr:last-child td{border-bottom:0}
 <body>
 <main>
 <h1>Two-Lane Merge (Stage 3)</h1>
-<p class="sub">A two-lane main road from x = 0 to 4,000 m (folded into four 1,000 m rows) with a 500 m one-lane on-ramp that joins the right lane at x = 2,500 m. Cars leave at point C, x = 4,000 m. The ramp meter sits at the ramp entry, and released cars start from a stop. Each car's desired speed is drawn from a Gaussian curve. Cars follow the Intelligent Driver Model (IDM) and change lanes when it pays off and is safe (a MOBIL-style rule). Ramp cars use a zipper merge from the acceleration lane. The ramp holds at most n<sub>max</sub> cars, and arrivals beyond that are turned away (spillback). Detectors A–D record 30-second counts per lane.</p>
+<p class="sub">A two-lane main road from x = 0 to 4,000 m (folded into four 1,000 m rows) with a 500 m one-lane on-ramp that joins the right lane at x = 2,500 m. Cars leave at point C, x = 4,000 m. The ramp meter sits at the ramp entry, and released cars start from a stop. Each car's desired speed is drawn from a Gaussian curve. Cars follow the Intelligent Driver Model (IDM) and change lanes when it pays off and is safe (a MOBIL-style rule). Ramp cars use a zipper merge from the acceleration lane (with Ramp priority checked, main-road cars yield to them instead). The ramp holds at most n<sub>max</sub> cars, and arrivals beyond that are turned away (spillback). Detectors A–D record 30-second counts per lane.</p>
 
 <h2>Layout (default geometry)</h2>
 <p class="note">The whole 4,000 m section drawn to scale. Yellow circles are detectors: A on the main road at 1,500 m, B at the ramp entry, C on the ramp queue at the meter, and D on the main road at 3,300 m. The sliders below can move the merge and ramp; this diagram shows the defaults.</p>
@@ -67,7 +67,7 @@ tr:last-child td{border-bottom:0}
     <select id="speedup"><option value="0.2">0.2× (slow)</option><option value="1" selected>1×</option><option value="5">5×</option><option value="20">20×</option><option value="60">60×</option></select>
   </label>
   <label>Main road demand: <b id="flowv">2000</b> cars/hr (both lanes)<input id="flow" type="range" min="200" max="4400" step="50" value="2000"></label>
-  <label>Mean speed: <b id="meanv">30</b> mph<input id="mean" type="range" min="15" max="55" step="1" value="30"></label>
+  <label>Mean speed: <b id="meanv">30</b> mph<input id="mean" type="range" min="15" max="75" step="1" value="30"></label>
   <label>Std. deviation: <b id="sdv">5</b> mph<input id="sd" type="range" min="1" max="12" step="0.5" value="5"></label>
   <label>Following gap: <b id="hwv">1.0</b> sec<input id="headway" type="range" min="0.5" max="3" step="0.1" value="1"></label>
   <label>Crash rate: <b id="crv">1.0</b> ACC/MVM<input id="crash" type="range" min="0" max="100" step="0.5" value="1"></label>
@@ -82,6 +82,8 @@ tr:last-child td{border-bottom:0}
   <label>Ramp storage limit (n_max): <b id="nmv">20</b> cars<input id="nmax" type="range" min="5" max="60" step="1" value="20"></label>
   <label>Lane-change safe braking: <b id="bsv">13</b> ft/s²<input id="bsafe" type="range" min="3" max="32" step="1" value="13"></label>
   <label class="chk"><input id="lc" type="checkbox" checked> Allow lane changes</label>
+  <label class="chk"><input id="rprio" type="checkbox"> Ramp priority (main-road cars yield to the ramp car)</label>
+  <label class="chk"><input id="qflush" type="checkbox"> Queue flush (meter drops to 2 s when storage is 80% full)</label>
 </div>
 
 <div class="wrap">
@@ -155,7 +157,7 @@ const IA=5,IB=9,S0=8;            // IDM: max accel, comfortable decel (ft/s²), 
 const POL=0.2,ATHR=0.33;          // lane change: politeness, threshold (ft/s²)
 const XB=100,NX=Math.ceil(FT/XB)+1,TB=2,NT=450; // x-t speed field: 100 ft × 2 s cells, 15 min kept
 const $=id=>document.getElementById(id);
-const P={flow:2000,mean:30,sd:5,headway:1,crash:1,clear:1,ppc:1.5,ramp:200,rampm:2500,rampL:500,rlen:400,brake:20,meter:2,nmax:20,bsafe:13,lc:true,speedup:1,running:true,xtl:0};
+const P={flow:2000,mean:30,sd:5,headway:1,crash:1,clear:1,ppc:1.5,ramp:200,rampm:2500,rampL:500,rlen:400,brake:20,meter:2,nmax:20,bsafe:13,lc:true,rprio:false,qflush:false,crashat:0,crashx:3000,speedup:1,running:true,xtl:0};
 let lanes,alane,rampQ,queue,t,stepN,nextArr,nid,entered,exited,exits,tripSum,tripN,tripD,exitFt,extraFt,people,gen,act,actN,crash,nCrash,merged,waitSum,rampDemand,rampBlocked,lcCount,
     det,detLog,detLast,dHist,aHist,bd,bdEvents,wave,sfSum,sfCnt,lastCol,trajStore;
 
@@ -168,7 +170,7 @@ const da=()=>({n:0,sv:0,si:0,occ:0});
 function newDet(){det={A:[da(),da()],D:[da(),da()],B:{n:0,blk:0},C:{n:0,q:0,qmax:0,w:0}}}
 function reset(){
   lanes=[[],[]];alane=[];rampQ=[];queue=0;t=0;stepN=0;nextArr=expo(P.flow/3600);nid=0;entered=0;exited=0;exits=[];tripSum=0;tripN=0;tripD=0;exitFt=0;extraFt=0;people=0;
-  gen=[];act=new Array(28).fill(0);actN=0;crash=null;nCrash=0;merged=0;waitSum=0;rampDemand=0;rampBlocked=0;lcCount=0;
+  gen=[];act=new Array(28).fill(0);actN=0;crash=null;nCrash=0;autoCrashed=false;merged=0;waitSum=0;rampDemand=0;rampBlocked=0;lcCount=0;
   detLog=[];detLast=[];dHist=[];aHist=[];bd={ev:null,below:0,above:0,free:0};bdEvents=[];wave=[null,null];
   sfSum=[new Float32Array(NT*NX),new Float32Array(NT*NX)];sfCnt=[new Uint16Array(NT*NX),new Uint16Array(NT*NX)];lastCol=-1;trajStore=[];
   newDet();uiDirty=true;
@@ -176,6 +178,12 @@ function reset(){
 
 // IDM acceleration (also used for merge and lane-change safety checks)
 function idm(v,v0,s,dv){return IA*(1-Math.pow(v/Math.max(v0,1),4)-Math.pow((S0+Math.max(0,v*P.headway+v*dv/(2*Math.sqrt(IA*IB))))/Math.max(0.5,s),2))}
+// Final-report fix (high-speed overlap): IDM braking is capped at P.brake, but when the car would still hit its leader at that
+// cap (stopping decel dv²/2s above the cap), it brakes as hard as needed, up to EMG = 30 ft/s² (9.1 m/s², about 0.93 g).
+const EMG=30;
+function brk(a,s,dv){if(a>=-P.brake)return a;const need=dv>0?dv*dv/(2*Math.max(0.5,s-1)):0;return -Math.min(Math.max(EMG,P.brake),Math.max(P.brake,need))}
+// a stopped or slow ramp car is seen from at least the stopping distance at comfortable braking (was a fixed 250 ft)
+const seeFt=v=>Math.max(250,v*v/(2*IB));
 
 // On-ramp: Poisson arrivals into storage (max n_max) -> meter -> acceleration lane -> zipper merge into the right lane
 function ramp(){
@@ -186,14 +194,16 @@ function ramp(){
   if(rampQ.length){
     const head=rampQ[0],last=alane[alane.length-1];
     if(head.hs===undefined)head.hs=t;
-    if(t-head.hs>=P.meter&&(!last||last.x-CL-R0>=S0)){ // meter releases one car from a stop at the ramp entry
+    // queue-flush fallback (final report): when storage reaches 80% of n_max, the meter drops to its 2 s minimum until the queue falls back
+    const flush=P.qflush&&rampQ.length>=Math.ceil(0.8*P.nmax),wait=flush?Math.min(P.meter,2):P.meter;
+    if(t-head.hs>=wait&&(!last||last.x-CL-R0>=S0)){ // meter releases one car from a stop at the ramp entry
       alane.push({id:nid++,x:R0,v:0,v0:head.v0,t0:t,ta:head.t,xs:R0,occ:P.ppc});rampQ.shift();det.C.n++;det.C.w+=t-head.t;
     }
   }
   const acc=alane.map((c,i)=>{
     let s=Math.max(0.5,E-c.x),dv=c.v;const l=alane[i-1];
     if(l){const s2=l.x-CL-c.x;if(s2<s){s=Math.max(0.5,s2);dv=c.v-l.v}}
-    return Math.max(-P.brake,idm(c.v,c.v0,s,dv));
+    return brk(idm(c.v,c.v0,s,dv),s,dv);
   });
   alane.forEach((c,i)=>{c.v=Math.max(0,c.v+acc[i]*DT);c.x+=c.v*DT;if(c.x>E){c.x=E;c.v=0}});
   // Zipper merge: only the front ramp car merges; never onto an occupied spot; holds to the lane end when traffic is slow;
@@ -207,16 +217,21 @@ function ramp(){
     const forced=E-c.x<=150,bs=forced?P.brake:Math.min(P.brake,10+Math.min(10,0.25*(t-c.ta)));
     const lg=lead?lead.x-CL-c.x:1e9,fg=fol?c.x-CL-fol.x:1e9;
     const slow=(lead&&lead.v<25*MPH)||(fol&&fol.v<25*MPH);
-    if(slow&&!forced)return;
-    if(lg<(forced?3:8)||fg<(forced?3:8))return;
+    if(slow&&!forced&&!P.rprio)return; // ramp priority: no hold-to-end, merge as soon as there is room
+    const held=forced&&fol&&fol.v<1; // final-report fix: a stopped follower that is waiting for this ramp car lets it in (prevents a deadlock)
+    if(lg<(forced?3:8)||fg<(forced?(held?0.5:3):8))return;
     if(lead&&idm(c.v,c.v0,lg,c.v-lead.v)<-bs)return;
-    if(fol&&!fol.crashed&&idm(fol.v,fol.v0,fg,fol.v-c.v)<-(fol.gaveWay?1:bs))return;
+    if(fol&&!fol.crashed&&!held&&idm(fol.v,fol.v0,fg,fol.v-c.v)<-(fol.gaveWay&&!P.rprio?1:bs))return; // ramp priority: no one-car-each limit
     if(fol)fol.gaveWay=true;
     Object.assign(c,{gaveWay:true,lane:0,lat:-1,lcT:t,a:0,tr:[[t,c.x]]});
     R.splice(li+1,0,c);alane.shift();merged++;waitSum+=t-c.ta;
   }
 }
 
+let autoCrashed=false;
+// demo (final report): crashat = sim time (s) of a scheduled crash on the right lane nearest crashx (m); 0 = off
+function autoCrash(){const all=lanes[0];if(!all.length)return;const xf=P.crashx/0.3048;
+  const c=all.reduce((b,c)=>Math.abs(c.x-xf)<Math.abs(b.x-xf)?c:b);c.crashed=true;c.v=0;crash={car:c,clearAt:t+P.clear*3600};nCrash++;autoCrashed=true}
 function startCrash(){
   const all=lanes[0].concat(lanes[1]);
   if(crash||!all.length)return;
@@ -225,14 +240,15 @@ function startCrash(){
 }
 
 function mainAcc(){
-  const {E}=geom(),fl=alane[0];
+  const {E,M}=geom(),fl=alane[0];
   for(let L=0;L<2;L++){const arr=lanes[L];
     for(let i=0;i<arr.length;i++){const c=arr[i];
       if(c.crashed){c.a=0;continue}
       const l=arr[i-1];let s=1e9,dv=0;
       if(l){s=l.x-CL-c.x;dv=c.v-l.v}
-      if(L===0&&fl&&!c.gaveWay&&fl.x>E-250&&fl.x>c.x){const sf=fl.x-CL-c.x;if(sf<s){s=sf;dv=c.v-fl.v}}
-      c.a=Math.max(-P.brake,idm(c.v,c.v0,Math.max(0.5,s),dv));
+      // ramp car beside the lane acts as a leader: near the lane end (zipper), or anywhere along it with ramp priority
+      if(L===0&&fl&&(P.rprio?fl.x>=M:(!c.gaveWay&&fl.x>E-seeFt(c.v)))&&fl.x>c.x){const sf=fl.x-CL-c.x;if(sf<s){s=sf;dv=c.v-fl.v}}
+      c.a=brk(idm(c.v,c.v0,Math.max(0.5,s),dv),s,dv);
     }
   }
 }
@@ -240,7 +256,7 @@ function mainAcc(){
 // MOBIL-style lane changes: go if own gain + politeness × followers' change > threshold, and the new follower brakes no harder than b_safe
 function laneChanges(){
   if(!P.lc)return;
-  const {E}=geom(),fl=alane[0];
+  const {E,M}=geom(),fl=alane[0];
   for(let L=0;L<2;L++){const T=1-L,tg=lanes[T];
     const snap=lanes[L].slice();let gone=0;
     for(let si=0;si<snap.length;si++){const c=snap[si];
@@ -250,7 +266,7 @@ function laneChanges(){
       const nl=li>=0?tg[li]:null,nf=tg[li+1]||null;
       let sN=1e9,dvN=0;
       if(nl){sN=nl.x-CL-c.x;if(sN<3)continue;dvN=c.v-nl.v}
-      if(T===0&&fl&&fl.x>E-250&&fl.x>c.x){const sf=fl.x-CL-c.x;if(sf<sN){sN=Math.max(0.5,sf);dvN=c.v-fl.v}}
+      if(T===0&&fl&&(P.rprio?fl.x>=M:fl.x>E-seeFt(c.v))&&fl.x>c.x){const sf=fl.x-CL-c.x;if(sf<sN){sN=Math.max(0.5,sf);dvN=c.v-fl.v}}
       const aNew=Math.max(-P.brake,idm(c.v,c.v0,sN,dvN));
       let dNf=0;
       if(nf){const g=c.x-CL-nf.x;if(g<3)continue;
@@ -267,6 +283,7 @@ function laneChanges(){
 
 function step(){
   stepN++;t=stepN*DT;
+  if(P.crashat&&!autoCrashed&&!crash&&t>=P.crashat)autoCrash();
   const g=geom();
   if(stepN%10===0){for(const arr of lanes)for(const c of arr){if(c.crashed)continue;actN++;act[Math.min(27,Math.floor(c.v/MPH/2))]++}}
   while(t>=nextArr){queue++;nextArr+=expo(P.flow/3600)}
@@ -332,13 +349,14 @@ function closeInterval(){
   dHist.push(dq);aHist.push({q:aR.flow_vph,k:aR.density_vpm,u:uA});
   const thr=0.6*P.mean,n=dHist.length,warm=t>=600; // skip the first 10 min while the 4 km road fills
   if(!bd.ev){
-    if(uA<thr&&warm){bd.below++;
+    const cong=uA<thr||aR.occ_pct>26; // congested: slow (< 0.6 × mean v0) or occupancy above 26% (IDM critical density)
+    if(cong&&warm){bd.below++;
       if(bd.below>=3){const s=n-3,fr=bd.free;const pre=fr>=4?dHist.slice(Math.max(0,s-Math.min(10,fr)),s):[]; // only free-flow intervals count as pre-breakdown
         const ev={s,t:t0-DINT,endIdx:null,end:null,pre:pre.length?avg(pre):null,crash:!!crash};bdEvents.push(ev);bd={ev,below:0,above:0,free:0}}}
     else{bd.below=0;if(warm)bd.free++}
   }else{
     if(crash)bd.ev.crash=true;
-    if(uA>=thr){bd.above++;if(bd.above>=2){bd.ev.endIdx=n-2;bd.ev.end=t0-DINT;updEv(bd.ev);bd={ev:null,below:0,above:0,free:2}}}
+    if(!(uA<thr||aR.occ_pct>26)){bd.above++;if(bd.above>=2){bd.ev.endIdx=n-2;bd.ev.end=t0-DINT;updEv(bd.ev);bd={ev:null,below:0,above:0,free:2}}}
     else bd.above=0;
   }
   if(bd.ev)updEv(bd.ev);
@@ -558,6 +576,8 @@ $('csv').onclick=csv;
 $('speedup').onchange=e=>P.speedup=+e.target.value;
 $('xtl').onchange=e=>P.xtl=+e.target.value;
 $('lc').onchange=e=>P.lc=e.target.checked;
+$('rprio').onchange=e=>P.rprio=e.target.checked;
+$('qflush').onchange=e=>P.qflush=e.target.checked;
 const one=new Set(['headway','crash','clear','ppc','meter']);
 [['flow','flowv'],['mean','meanv'],['sd','sdv'],['headway','hwv'],['crash','crv'],['clear','clv'],['ppc','ppv'],['ramp','rfv'],['rampm','rmv'],['rampL','rLv'],['rlen','rlv'],['brake','mbv'],['meter','mtv'],['nmax','nmv'],['bsafe','bsv']].forEach(([k,o])=>{
   $(k).oninput=e=>{const v=+e.target.value;P[k]=v;$(o).textContent=k==='rampm'?v.toLocaleString():one.has(k)?v.toFixed(1):e.target.value;
@@ -566,6 +586,17 @@ const one=new Set(['headway','crash','clear','ppc','meter']);
     uiDirty=true}
 });
 window.addEventListener('resize',resize);
+// URL presets for the demo (final report), e.g. two_lane_merge.html?flow=2800&ramp=900&rprio=1&meter=6&qflush=1&speedup=5
+try{if(typeof location!=='undefined'&&location.search){const q=new URLSearchParams(location.search);
+  q.forEach((v,k)=>{if(!(k in P))return;const el=document.getElementById(k);
+    if(typeof P[k]==='boolean'){P[k]=v==='1'||v==='true';if(el)el.checked=P[k]}
+    else{P[k]=+v;if(el){el.value=v;if(el.tagName==='SELECT')el.dispatchEvent(new Event('change'));else el.dispatchEvent(new Event('input'))}}});
+  if(q.get('compact')==='1'){ // demo view: keep only the road, the live stats and the time-space diagram
+    const keep=[$('road').closest('.wrap'),document.querySelector('.legend'),document.querySelector('.stats'),$('xt').closest('.wrap')].filter(Boolean);
+    const walk=el=>{for(const c of [...el.children]){if(c.tagName==='SCRIPT')continue;if(keep.includes(c))continue;
+      if(keep.some(k=>c.contains(k)))walk(c);else c.style.display='none'}};
+    walk(document.body);document.body.style.padding='4px';document.body.style.margin='0'}
+  if(q.get('title')){const b=document.createElement('div');b.textContent=q.get('title');b.style.cssText='position:sticky;top:0;z-index:9;background:#14213D;color:#F6F4EF;font:600 18px system-ui;padding:8px 14px';document.body.prepend(b)}}}catch(e){}
 reset();resize();requestAnimationFrame(frame);
 })();
 </script>
